@@ -1,6 +1,9 @@
 import express from "express";
 import axios from "axios";
 import cors from "cors";
+import dotenv from "dotenv";
+
+dotenv.config();
 
 const app = express();
 app.use(cors());
@@ -18,38 +21,48 @@ app.post("/api/ff/pk/emotes", async (req, res) => {
 
   try {
     const response = await axios.post(
-      "https://<PRIVATE_FF_PK_ENDPOINT>", // 🔴 Pakistan server endpoint
+      process.env.UPSTREAM_URL,
       {
         uid: uid,
-        region: "PK"
+        region: "MEA" // ✅ Pakistan = MEA
       },
       {
         headers: {
           "User-Agent": "Mozilla/5.0",
           "Content-Type": "application/json"
-        }
+        },
+        timeout: 10000
       }
     );
 
-    const emotes = response.data?.profile?.emotes || [];
+    const data = response.data || {};
+
+    // 🔥 MULTI-PATH PARSER (REAL FIX)
+    const emotes =
+      data?.AccountInfo?.EmoteInfo ||
+      data?.profile?.emotes ||
+      data?.data?.account?.emotes ||
+      data?.data?.emotes ||
+      [];
 
     res.json({
       status: true,
-      server: "Pakistan",
-      uid: uid,
-      emotes: emotes
+      server: "Pakistan (MEA)",
+      uid,
+      emotes
     });
 
-  } catch (error) {
+  } catch (err) {
     res.status(500).json({
       status: false,
-      message: "Failed to fetch live emotes (PK)"
+      message: "Live fetch failed",
+      hint: "Upstream blocked / changed / invalid UID"
     });
   }
 });
 
 app.get("/", (req, res) => {
-  res.send("FF PAKISTAN LIVE API RUNNING");
+  res.send("FF PK LIVE API RUNNING");
 });
 
 const PORT = process.env.PORT || 3000;
